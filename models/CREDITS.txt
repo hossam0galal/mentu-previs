@@ -1,0 +1,28 @@
+3D models bundled with DAVX Virtual Previs
+===========================================
+
+people/      Quaternius (quaternius.com), via poly.pizza
+             Man, Man in Suit, Casual Character, Hoodie Character, Woman Casual,
+             Woman in Dress, Woman, Animated Woman
+             Licence: CC0 1.0 (public domain)
+
+animals/     horse, cow, dog (Shiba Inu), wolf, deer (Stag)
+             Quaternius (quaternius.com), via poly.pizza
+             Licence: CC0 1.0 (public domain)
+
+             elephant, lion, bear, giraffe, camel, cat, gorilla, monkey
+             Poly by Google, via poly.pizza
+             Licence: CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/)
+             Attribution: "Elephant", "Lion", "Bear", "Giraffe", "Camel", "Cat",
+             "Gorilla" and "monkey" by Poly by Google. Used unmodified apart
+             from scaling and placement at load time.
+
+cars/        Kenney Car Kit (kenney.nl)
+             Licence: CC0 1.0 (public domain)
+
+nature/      Kenney Nature Kit (kenney.nl)
+             Licence: CC0 1.0 (public domain)
+             Material colours are replaced with a natural palette at load time.
+
+CC0 models need no credit. The CC-BY 3.0 models require the attribution above
+to be kept with any redistribution of the model files themselves.
