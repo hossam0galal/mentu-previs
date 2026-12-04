@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#101114" />
+<title>DAVX Phone Camera</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: #101114; color: #e8eaee; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; overscroll-behavior: none; touch-action: none; user-select: none; -webkit-user-select: none; }
+  button { font: inherit; color: inherit; background: #23262c; border: 1px solid #3a3f47; border-radius: 10px; padding: 10px 14px; }
+  button:active { background: #30343b; }
+  .screen { position: fixed; inset: 0; display: none; }
+  .screen.on { display: flex; }
+  /* start */
+  #start { flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; }
+  #start h1 { font-size: 20px; margin: 0; }
+  #start p { margin: 0; color: #a2a8b3; max-width: 30em; }
+  #go { font-size: 18px; padding: 16px 30px; background: #f29d38; color: #1a1205; border: 0; font-weight: 600; }
+  #status { font-size: 12px; color: #a2a8b3; min-height: 1.4em; }
+  .tabs { display: flex; gap: 8px; }
+  /* camera */
+  #cam { background: #000; }
+  #view { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+  .hud { position: absolute; left: 0; right: 0; display: flex; align-items: center; gap: 8px; padding: 8px max(10px, env(safe-area-inset-left)); font-size: 12px; text-shadow: 0 1px 2px #000; pointer-events: none; }
+  .hud.top { top: 0; justify-content: space-between; }
+  .hud > * { pointer-events: auto; }
+  #info { background: rgba(0,0,0,.45); padding: 3px 8px; border-radius: 6px; font-variant-numeric: tabular-nums; }
+  #rec { position: absolute; right: max(14px, env(safe-area-inset-right)); top: 50%; transform: translateY(-50%); width: 70px; height: 70px; border-radius: 50%; border: 4px solid #fff; background: rgba(0,0,0,.25); padding: 0; }
+  #rec::after { content: ""; display: block; width: 46px; height: 46px; margin: auto; border-radius: 50%; background: #e0453a; transition: all .15s; }
+  #rec.on::after { width: 26px; height: 26px; border-radius: 6px; }
+  #stick { position: absolute; left: max(18px, env(safe-area-inset-left)); bottom: 18px; width: 130px; height: 130px; border-radius: 50%; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.3); }
+  #knob { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px; border-radius: 50%; background: rgba(255,255,255,.55); }
+  #lift { position: absolute; left: 165px; bottom: 18px; width: 44px; height: 130px; border-radius: 22px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.3); }
+  #liftKnob { position: absolute; left: 5px; top: 48px; width: 32px; height: 32px; border-radius: 50%; background: rgba(255,255,255,.55); }
+  #zoomWrap { position: absolute; right: 100px; bottom: 16px; left: 230px; display: flex; align-items: center; gap: 8px; background: rgba(0,0,0,.4); padding: 6px 10px; border-radius: 10px; }
+  #zoom { flex: 1; touch-action: pan-x; }
+  .small { padding: 6px 10px; border-radius: 8px; background: rgba(0,0,0,.5); }
+  .tag { font-size: 10px; color: #cfd3da; }
+  #rotate { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.8); font-size: 16px; text-align: center; padding: 20px; }
+  @media (orientation: portrait) { #cam.on #rotate { display: flex; } }
+  /* story */
+  #story { flex-direction: column; gap: 10px; padding: 14px; touch-action: auto; }
+  #story textarea { flex: 1; width: 100%; background: #1b1e23; color: inherit; border: 1px solid #3a3f47; border-radius: 10px; padding: 12px; font: 16px/1.5 system-ui, sans-serif; user-select: text; -webkit-user-select: text; resize: none; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .grow { flex: 1; }
+  #send { background: #f29d38; color: #1a1205; border: 0; font-weight: 600; }
+  #mic.on { background: #e0453a; border-color: #e0453a; }
+  select { font: inherit; background: #23262c; color: inherit; border: 1px solid #3a3f47; border-radius: 10px; padding: 9px; }
+</style>
+</head>
+<body>
+
+<div id="start" class="screen on">
+  <h1>DAVX Phone Camera</h1>
+  <p>The screen shows what the shot camera sees. Aim it either by turning the phone itself, or by holding it still and dragging a finger on the picture. You can switch between the two at any time.</p>
+  <button id="go">Start: turn the phone to aim</button>
+  <button id="goTouch">Start: drag on the screen to aim</button>
+  <button id="walk" style="display:none">Start camera + walk mode (AR)</button>
+  <p id="walkNote" style="font-size:12px"></p>
+  <button id="toStory">Tell the story instead</button>
+  <div id="status">Connecting…</div>
+</div>
+
+<div id="cam" class="screen">
+  <img id="view" alt="" />
+  <div class="hud top">
+    <span id="info">—</span>
+    <span class="row">
+      <button class="small" id="recenter">Recenter</button>
+      <button class="small" id="mode">Aim: phone</button>
+      <button class="small" id="roll">Roll: on</button>
+      <button class="small" id="toStory2">Story</button>
+    </span>
+  </div>
+  <div id="stick"><div id="knob"></div></div>
+  <div id="lift"><div id="liftKnob"></div></div>
+  <div id="zoomWrap"><span class="tag">LENS</span><input id="zoom" type="range" min="14" max="135" step="1" value="35" /><span id="mm" class="tag">35mm</span></div>
+  <button id="rec" aria-label="Record"></button>
+  <div id="rotate">Turn the phone sideways</div>
+</div>
+
+<div id="story" class="screen">
+  <div class="row">
+    <b class="grow">Story for Text to Previs</b>
+    <button class="small" id="toCam">Camera</button>
+  </div>
+  <textarea id="text" dir="auto" placeholder="اكتب أو قول المشهد هنا…  /  Type or speak the scene here…"></textarea>
+  <div class="row">
+    <select id="lang"><option value="ar-EG">العربية</option><option value="en-US">English</option></select>
+    <button id="mic">🎤 Speak</button>
+    <span class="grow"></span>
+    <button id="send">Send to computer</button>
+  </div>
+  <div id="storyStatus" class="tag">Tip: the microphone key on your keyboard also works.</div>
+</div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const token = new URLSearchParams(location.search).get('t') || '';
+  let ws = null;
+  let open = false;
+  const show = (id) => document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('on', s.id === id));
+  const say = (t) => ($('status').textContent = t);
+
+  function connect() {
+    ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/phone?t=${encodeURIComponent(token)}`);
+    ws.onopen = () => { open = true; say('Connected to the computer.'); };
+    ws.onclose = () => { open = false; say('Disconnected. Reconnecting…'); setTimeout(connect, 1200); };
+    ws.onmessage = (e) => {
+      let m; try { m = JSON.parse(e.data); } catch { return; }
+      if (m.type === 'frame') {
+        $('view').src = m.jpg;
+        $('info').textContent = m.info || '';
+        if (typeof m.pitch === 'number') camPitch = m.pitch;
+        $('rec').classList.toggle('on', !!m.recording);
+        if (document.activeElement !== $('zoom') && m.lens) { $('zoom').value = m.lens; $('mm').textContent = Math.round(m.lens) + 'mm'; }
+      } else if (m.type === 'story-ok') $('storyStatus').textContent = 'Sent. Text to Previs is open on the computer.';
+    };
+  }
+  const send = (o) => open && ws.send(JSON.stringify(o));
+  connect();
+
+  // ── orientation -> quaternion (same convention as three.js DeviceOrientationControls: camera looks out of the back of the phone)
+  const mul = (a, b) => [
+    a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
+    a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+    a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
+    a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
+  ];
+  const fromEulerYXZ = (x, y, z) => {
+    const c1 = Math.cos(x / 2), c2 = Math.cos(y / 2), c3 = Math.cos(z / 2), s1 = Math.sin(x / 2), s2 = Math.sin(y / 2), s3 = Math.sin(z / 2);
+    return [s1 * c2 * c3 + c1 * s2 * s3, c1 * s2 * c3 - s1 * c2 * s3, c1 * c2 * s3 - s1 * s2 * c3, c1 * c2 * c3 + s1 * s2 * s3];
+  };
+  const Q1 = [-Math.SQRT1_2, 0, 0, Math.SQRT1_2]; // -90° about X
+  const RAD = Math.PI / 180;
+  let quat = null;
+  let pos = null; // real position in metres, only in walk mode
+  let stick = [0, 0];
+  let lift = 0;
+  let roll = true;
+  // TWO WAYS TO AIM. 'gyro': turn the phone itself, the camera turns with it.
+  // 'touch': hold the phone still and drag a finger on the picture to pan and tilt.
+  let mode = 'gyro';
+  let camPitch = 0; // the camera's current tilt, sent with every viewfinder picture
+  let touchYaw = 0;
+  let touchPitch = 0;
+  const touchQuat = () => fromEulerYXZ(touchPitch, touchYaw, 0);
+  function setMode(next) {
+    mode = next;
+    $('mode').textContent = 'Aim: ' + (mode === 'gyro' ? 'phone' : 'touch');
+    $('roll').style.display = mode === 'gyro' ? '' : 'none';
+    if (mode === 'touch') {
+      // carry on from where the camera is pointing now
+      touchYaw = 0;
+      touchPitch = camPitch;
+      quat = touchQuat();
+    } else quat = null; // wait for the next sensor reading
+    send({ type: 'recenter' });
+  }
+  function onOrient(e) {
+    if (mode !== 'gyro') return;
+    if (e.alpha == null) return;
+    const orient = ((screen.orientation && screen.orientation.angle) || window.orientation || 0) * RAD;
+    let q = fromEulerYXZ(e.beta * RAD, e.alpha * RAD, -e.gamma * RAD);
+    q = mul(q, Q1);
+    q = mul(q, [0, 0, Math.sin(-orient / 2), Math.cos(-orient / 2)]);
+    quat = q;
+  }
+  setInterval(() => quat && $('cam').classList.contains('on') && send({ type: 'pose', q: quat.map((v) => +v.toFixed(5)), p: pos ? pos.map((v) => +v.toFixed(4)) : undefined, mv: [stick[0], lift, stick[1]], roll }), 33);
+
+  // ── WALK MODE: the phone's AR tracking (WebXR) gives its real position, so walking moves the camera.
+  // Available in Chrome on Android phones that support ARCore. iPhone browsers do not offer it.
+  if (navigator.xr && navigator.xr.isSessionSupported) {
+    navigator.xr.isSessionSupported('immersive-ar').then((ok) => {
+      if (ok) { $('walk').style.display = ''; $('walkNote').textContent = 'Walk mode: your real steps move the camera. Needs camera permission for tracking; nothing is recorded or sent from the phone camera.'; }
+      else $('walkNote').textContent = 'Walk mode (real steps) is not supported by this phone or browser. Use the on-screen stick to move.';
+    }).catch(() => {});
+  } else $('walkNote').textContent = 'Walk mode (real steps) needs Chrome on an Android phone with AR support. Here the on-screen stick moves the camera.';
+
+  async function startWalk() {
+    let session;
+    try {
+      session = await navigator.xr.requestSession('immersive-ar', { requiredFeatures: ['local'], optionalFeatures: ['dom-overlay'], domOverlay: { root: $('cam') } });
+    } catch (err) { return say('Walk mode could not start: ' + err.message); }
+    window.removeEventListener('deviceorientation', onOrient, true);
+    const canvas = document.createElement('canvas');
+    const gl = canvas.getContext('webgl', { xrCompatible: true });
+    await session.updateRenderState({ baseLayer: new XRWebGLLayer(session, gl) });
+    const space = await session.requestReferenceSpace('local');
+    show('cam');
+    $('cam').classList.add('ar');
+    let first = true;
+    session.addEventListener('end', () => { pos = null; quat = null; $('cam').classList.remove('ar'); show('start'); say('Walk mode ended.'); });
+    const loop = (_t, frame) => {
+      session.requestAnimationFrame(loop);
+      // nothing of ours is drawn into the AR layer: the viewfinder picture sits on top as the overlay
+      gl.bindFramebuffer(gl.FRAMEBUFFER, session.renderState.baseLayer.framebuffer);
+      gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+      const pose = frame.getViewerPose(space);
+      if (!pose) return;
+      const o = pose.transform.orientation, p = pose.transform.position;
+      quat = [o.x, o.y, o.z, o.w];
+      pos = [p.x, p.y, p.z];
+      if (first) { first = false; send({ type: 'recenter' }); }
+    };
+    session.requestAnimationFrame(loop);
+    try { await navigator.wakeLock?.request('screen'); } catch {}
+  }
+  $('walk').onclick = startWalk;
+
+  let sensors = false; // motion access has been granted and the listener is on
+  async function enableSensors() {
+    if (sensors) return true;
+    try {
+      if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) {
+        const r = await DeviceOrientationEvent.requestPermission();
+        if (r !== 'granted') return false;
+      }
+    } catch { return false; }
+    window.addEventListener('deviceorientation', onOrient, true);
+    sensors = true;
+    return true;
+  }
+  async function startCamera(want) {
+    show('cam');
+    try { await document.documentElement.requestFullscreen?.(); } catch {}
+    try { await screen.orientation.lock?.('landscape'); } catch {}
+    try { await navigator.wakeLock?.request('screen'); } catch {}
+    if (want === 'gyro' && (await enableSensors())) {
+      setMode('gyro');
+      // no readings after a moment: this phone or browser has no usable motion sensor, so aim by touch instead
+      setTimeout(() => { if (mode === 'gyro' && !quat) { setMode('touch'); $('info').textContent = 'No motion sensor here: drag on the picture to aim.'; } else send({ type: 'recenter' }); }, 1500);
+    } else setMode('touch');
+  }
+  $('go').onclick = () => startCamera('gyro');
+  $('goTouch').onclick = () => startCamera('touch');
+  $('mode').onclick = async () => {
+    if (mode === 'touch') {
+      if (!(await enableSensors())) { $('info').textContent = 'Motion access was refused: staying on touch.'; return; }
+      setMode('gyro');
+      // nothing from the sensor after a moment: go back to touch rather than leave the camera frozen
+      setTimeout(() => { if (mode === 'gyro' && !quat) { setMode('touch'); $('info').textContent = 'No motion sensor here: drag on the picture to aim.'; } }, 1500);
+    }
+    else setMode('touch');
+  };
+  // touch aiming: one finger on the picture pans and tilts (the stick, bar and buttons keep their own touches)
+  {
+    const view = $('view');
+    let finger = null, lastX = 0, lastY = 0;
+    view.addEventListener('pointerdown', (e) => { if (mode !== 'touch' || finger !== null) return; finger = e.pointerId; lastX = e.clientX; lastY = e.clientY; view.setPointerCapture(finger); });
+    view.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== finger) return;
+      // drag right = the picture slides right, so the camera turns left; a full screen width is about 100 degrees
+      const k = 1.75 / Math.max(320, window.innerWidth);
+      touchYaw += (e.clientX - lastX) * k;
+      touchPitch = Math.max(-1.35, Math.min(1.35, touchPitch + (e.clientY - lastY) * k));
+      lastX = e.clientX; lastY = e.clientY;
+      quat = touchQuat();
+    });
+    const end = (e) => { if (e.pointerId === finger) finger = null; };
+    view.addEventListener('pointerup', end); view.addEventListener('pointercancel', end);
+  }
+  $('recenter').onclick = () => send({ type: 'recenter' });
+  $('roll').onclick = () => { roll = !roll; $('roll').textContent = 'Roll: ' + (roll ? 'on' : 'off'); };
+  $('rec').onclick = () => send({ type: 'rec' });
+  $('zoom').oninput = () => { $('mm').textContent = $('zoom').value + 'mm'; send({ type: 'lens', mm: +$('zoom').value }); };
+
+  // ── move: left stick = walk (forward / sideways), bar = up / down
+  function pad(el, knob, onMove, vertical) {
+    let id = null;
+    const set = (t) => {
+      const r = el.getBoundingClientRect();
+      let x = ((t.clientX - r.left) / r.width) * 2 - 1, y = ((t.clientY - r.top) / r.height) * 2 - 1;
+      if (vertical) x = 0;
+      const len = Math.hypot(x, y); if (len > 1) { x /= len; y /= len; }
+      knob.style.transform = `translate(${x * r.width * 0.3}px, ${y * r.height * 0.3}px)`;
+      onMove(x, -y);
+    };
+    el.addEventListener('pointerdown', (e) => { id = e.pointerId; el.setPointerCapture(id); set(e); });
+    el.addEventListener('pointermove', (e) => e.pointerId === id && set(e));
+    const end = (e) => { if (e.pointerId !== id) return; id = null; knob.style.transform = ''; onMove(0, 0); };
+    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+  }
+  pad($('stick'), $('knob'), (x, y) => (stick = [x, y]));
+  pad($('lift'), $('liftKnob'), (_x, y) => (lift = y), true);
+
+  // ── story
+  const toStory = () => show('story');
+  $('toStory').onclick = toStory; $('toStory2').onclick = toStory;
+  $('toCam').onclick = () => (quat ? show('cam') : show('start'));
+  $('send').onclick = () => { const text = $('text').value.trim(); if (text) { send({ type: 'story', text }); $('storyStatus').textContent = open ? 'Sending…' : 'Not connected.'; } };
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let rec = null;
+  if (!SR) $('mic').style.display = 'none';
+  $('mic').onclick = () => {
+    if (rec) { rec.stop(); return; }
+    rec = new SR(); rec.lang = $('lang').value; rec.interimResults = true; rec.continuous = true;
+    const before = $('text').value ? $('text').value.trim() + ' ' : '';
+    rec.onresult = (e) => { let t = ''; for (const r of e.results) t += r[0].transcript; $('text').value = before + t; };
+    rec.onerror = (e) => ($('storyStatus').textContent = 'Voice input failed: ' + e.error + '. Use the keyboard microphone instead.');
+    rec.onend = () => { rec = null; $('mic').classList.remove('on'); $('mic').textContent = '🎤 Speak'; };
+    rec.start(); $('mic').classList.add('on'); $('mic').textContent = '■ Stop';
+  };
+})();
+</script>
+</body>
+</html>
