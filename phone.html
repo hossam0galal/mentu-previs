@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#101114" />
-<title>DAVX Phone Camera</title>
+<title>Mentu Phone Camera</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; background: #101114; color: #e8eaee; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; overscroll-behavior: none; touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -52,7 +52,7 @@
 <body>
 
 <div id="start" class="screen on">
-  <h1>DAVX Phone Camera</h1>
+  <h1>Mentu Phone Camera</h1>
   <p>The screen shows what the shot camera sees. Aim it either by turning the phone itself, or by holding it still and dragging a finger on the picture. You can switch between the two at any time.</p>
   <button id="go">Start: turn the phone to aim</button>
   <button id="goTouch">Start: drag on the screen to aim</button>
@@ -123,7 +123,7 @@
       try { peer && peer.destroy(); } catch {}
       peer = new Peer();
       peer.on('open', () => {
-        const c = peer.connect('davx-' + token, { reliable: true });
+        const c = peer.connect('mentu-' + token, { reliable: true });
         c.on('open', () => { ws = { send: (d) => c.send(d) }; open = true; say('Connected to the computer.'); });
         c.on('data', (d) => onMsg({ data: String(d) }));
         c.on('close', () => { open = false; say('Disconnected. Reconnecting…'); setTimeout(connectP2P, 1500); });
