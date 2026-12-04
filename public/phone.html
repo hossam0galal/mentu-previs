@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#101114" />
-<title>DAVX Phone Camera</title>
+<title>Mentu Phone Camera</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; background: #101114; color: #e8eaee; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; overscroll-behavior: none; touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -52,7 +52,7 @@
 <body>
 
 <div id="start" class="screen on">
-  <h1>DAVX Phone Camera</h1>
+  <h1>Mentu Phone Camera</h1>
   <p>The screen shows what the shot camera sees. Aim it either by turning the phone itself, or by holding it still and dragging a finger on the picture. You can switch between the two at any time.</p>
   <button id="go">Start: turn the phone to aim</button>
   <button id="goTouch">Start: drag on the screen to aim</button>
@@ -104,20 +104,47 @@
   const show = (id) => document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('on', s.id === id));
   const say = (t) => ($('status').textContent = t);
 
+  const onMsg = (e) => {
+    let m; try { m = JSON.parse(e.data); } catch { return; }
+    if (m.type === 'frame') {
+      $('view').src = m.jpg;
+      $('info').textContent = m.info || '';
+      if (typeof m.pitch === 'number') camPitch = m.pitch;
+      $('rec').classList.toggle('on', !!m.recording);
+      if (document.activeElement !== $('zoom') && m.lens) { $('zoom').value = m.lens; $('mm').textContent = Math.round(m.lens) + 'mm'; }
+    } else if (m.type === 'story-ok') $('storyStatus').textContent = 'Sent. Text to Previs is open on the computer.';
+  };
+
+  // Web version (no program on the computer): the phone talks to the page directly (WebRTC through the free PeerJS broker)
+  const p2p = new URLSearchParams(location.search).get('p') === '1';
+  let peer = null;
+  function connectP2P() {
+    const go = () => {
+      try { peer && peer.destroy(); } catch {}
+      peer = new Peer();
+      peer.on('open', () => {
+        const c = peer.connect('mentu-' + token, { reliable: true });
+        c.on('open', () => { ws = { send: (d) => c.send(d) }; open = true; say('Connected to the computer.'); });
+        c.on('data', (d) => onMsg({ data: String(d) }));
+        c.on('close', () => { open = false; say('Disconnected. Reconnecting…'); setTimeout(connectP2P, 1500); });
+        c.on('error', () => { open = false; setTimeout(connectP2P, 2000); });
+      });
+      peer.on('error', () => { open = false; say('Could not reach the computer. Retrying…'); setTimeout(connectP2P, 2500); });
+    };
+    if (window.Peer) return go();
+    const sc = document.createElement('script');
+    sc.src = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
+    sc.onload = go;
+    sc.onerror = () => { say('Could not load the connection library. Check the internet.'); setTimeout(connectP2P, 3000); };
+    document.head.appendChild(sc);
+  }
+
   function connect() {
+    if (p2p) return connectP2P();
     ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/phone?t=${encodeURIComponent(token)}`);
     ws.onopen = () => { open = true; say('Connected to the computer.'); };
     ws.onclose = () => { open = false; say('Disconnected. Reconnecting…'); setTimeout(connect, 1200); };
-    ws.onmessage = (e) => {
-      let m; try { m = JSON.parse(e.data); } catch { return; }
-      if (m.type === 'frame') {
-        $('view').src = m.jpg;
-        $('info').textContent = m.info || '';
-        if (typeof m.pitch === 'number') camPitch = m.pitch;
-        $('rec').classList.toggle('on', !!m.recording);
-        if (document.activeElement !== $('zoom') && m.lens) { $('zoom').value = m.lens; $('mm').textContent = Math.round(m.lens) + 'mm'; }
-      } else if (m.type === 'story-ok') $('storyStatus').textContent = 'Sent. Text to Previs is open on the computer.';
-    };
+    ws.onmessage = onMsg;
   }
   const send = (o) => open && ws.send(JSON.stringify(o));
   connect();

@@ -1,4 +1,4 @@
-// Web host for DAVX Virtual Previs: serves the built app (./public) and relays Phone Camera messages
+// Web host for Mentu Previs: serves the built app (./public) and relays Phone Camera messages
 // between the app (desktop browser) and a phone that scanned its QR code. One room per random code.
 // Deploy: copy this file as server.js beside package.json and the built app in ./public (see web/README.md).
 const http = require('node:http');
@@ -16,7 +16,7 @@ const ROOM = /^[a-z0-9]{8,32}$/;
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
-  if (url.pathname === '/relay-ok') return res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }).end('davx-relay');
+  if (url.pathname === '/relay-ok') return res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }).end('mentu-relay');
   let rel = decodeURIComponent(url.pathname);
   if (rel.endsWith('/')) rel += 'index.html';
   const file = path.normalize(path.join(ROOT, rel));
@@ -84,4 +84,4 @@ setInterval(() => {
   for (const wss of [hostWss, phoneWss]) for (const s of wss.clients) if (s.readyState === 1) s.ping();
 }, 25000);
 
-server.listen(PORT, () => console.log(`DAVX web host on :${PORT}`));
+server.listen(PORT, () => console.log(`Mentu web host on :${PORT}`));
