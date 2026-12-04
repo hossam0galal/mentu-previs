@@ -1,4 +1,4 @@
-3D models bundled with DAVX Virtual Previs
+3D models bundled with Mentu Previs
 ===========================================
 
 people/      Quaternius (quaternius.com), via poly.pizza
